@@ -1,0 +1,50 @@
+const rawCategories = [
+  ["science", "Science", "🔬", "#c8efff"],
+  ["art", "Art", "🎨", "#ffd5e3"],
+  ["education", "Education", "📚", "#fff0af"],
+  ["animals", "Animals", "🦁", "#d8f5c8"],
+  ["music", "Music", "🎵", "#ead8ff"],
+  ["sports", "Sports", "⚽", "#cceaff"],
+  ["space", "Space", "🚀", "#d9d7ff"],
+  ["nature", "Nature", "🌿", "#cef2d8"],
+  ["crafts", "DIY Crafts", "✂️", "#ffe1b8"],
+  ["cooking", "Cooking", "🧁", "#ffe0eb"],
+  ["math", "Math", "🔢", "#ccf3ff"],
+  ["coding", "Coding Basics", "💻", "#dce7ff"],
+  ["history", "History", "🏛️", "#f6e3c6"],
+  ["geography", "Geography", "🌍", "#cff1df"],
+  ["languages", "Languages", "🗣️", "#ffe4ba"],
+  ["stories", "Storytelling", "📖", "#f1d8ff"],
+  ["puzzles", "Puzzles", "🧩", "#fff1b0"],
+  ["dance", "Dance", "💃", "#ffd8ed"],
+  ["fitness", "Yoga & Fitness", "🧘", "#cff4ef"],
+  ["comedy", "Jokes & Comedy", "😄", "#fff5bd"],
+  ["robotics", "Robotics", "🤖", "#d6e6fa"],
+  ["ocean", "Ocean Life", "🐳", "#c9f1ff"],
+  ["dinosaurs", "Dinosaurs", "🦕", "#ddf1ba"],
+  ["weather", "Weather", "🌦️", "#dceaff"],
+];
+
+const subcategoryMap = {
+  science: ["Space Facts", "Human Body", "Simple Machines", "Safe Experiments"],
+  art: ["Drawing", "Painting", "Colors", "Origami"],
+  animals: ["Farm Animals", "Wild Animals", "Pets", "Animal Facts"],
+  space: ["Planets", "Astronauts", "Stars", "Rockets"],
+  ocean: ["Whales", "Coral Reefs", "Fish", "Ocean Safety"],
+  dinosaurs: ["T-Rex", "Fossils", "Herbivores", "Dino Facts"],
+  math: ["Counting", "Shapes", "Addition", "Patterns"],
+  coding: ["Algorithms", "Robots", "Games", "Logic"],
+};
+
+export const CATEGORIES = rawCategories.map(([id, name, icon, color]) => ({
+  id,
+  name,
+  icon,
+  color,
+  subs: subcategoryMap[id] || [
+    `${name} Basics`,
+    `${name} Facts`,
+    `Fun ${name}`,
+    `${name} Adventures`,
+  ],
+}));
