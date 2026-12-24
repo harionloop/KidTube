@@ -51,7 +51,7 @@ export default function App() {
   });
 
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+  const [selectedSubcategories, setSelectedSubcategories] = useState([]);
 
   const [parentGateOpen, setParentGateOpen] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
@@ -115,12 +115,12 @@ export default function App() {
 
   function selectCategory(category) {
     setSelectedCategory(category);
-    setSelectedSubcategory(null);
+    setSelectedSubcategories([]);
     setScreen("subcategory");
   }
 
-  function selectSubcategory(subcategory) {
-    setSelectedSubcategory(subcategory);
+  function selectSubcategory(subcategoriesArray) {
+    setSelectedSubcategories(subcategoriesArray);
     setScreen("video");
   }
 
@@ -135,8 +135,8 @@ export default function App() {
     setScreen("subcategory");
   }
 
-  function completeVideo() {
-    if (!activeProfile || !selectedCategory || !selectedSubcategory) {
+   function completeVideo() {
+    if (!activeProfile || !selectedCategory || !selectedSubcategories.length) {
       returnToHome();
       return;
     }
@@ -146,23 +146,18 @@ export default function App() {
       profileId: activeProfile.id,
       categoryId: selectedCategory.id,
       categoryName: selectedCategory.name,
-      subcategory: selectedSubcategory,
+      // Store array joined as string for history
+      subcategory: selectedSubcategories.join(", "),
       icon: selectedCategory.icon,
       completedAt: new Date().toISOString(),
     };
 
     const updatedHistory = [...history, completedVideo];
-
     setHistory(updatedHistory);
     saveStorage("kidtube_history", updatedHistory);
-
-    /*
-      Important anti-infinite-scroll behavior:
-      video completion returns to subcategories,
-      not to another automatic video.
-    */
     returnToSubcategory();
   }
+
 
   function updateTimer(minutes) {
     setTimerMinutes(minutes);
@@ -254,17 +249,15 @@ export default function App() {
         />
       )}
 
-      {screen === "video" &&
-        selectedCategory &&
-        selectedSubcategory && (
-          <VideoScreen
-            category={selectedCategory}
-            subcategory={selectedSubcategory}
-            secondsLeft={secondsLeft}
-            onParent={openParentGate}
-            onComplete={completeVideo}
-          />
-        )}
+      {screen === "video" && selectedCategory && selectedSubcategories.length > 0 && (
+        <VideoScreen
+          category={selectedCategory}
+          subcategories={selectedSubcategories} // <-- Changed prop name to plural
+          secondsLeft={secondsLeft}
+          onParent={openParentGate}
+          onComplete={completeVideo}
+        />
+      )}
 
       {screen === "dashboard" && activeProfile && (
         <ParentDashboard

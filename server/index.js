@@ -49,25 +49,62 @@ app.get("/health", (req, res) => {
   });
 });
 
+// ! For Single subcategory
+// app.get("/api/videos", async (req, res) => {
+//   try {
+//     const category = String(req.query.category || "").trim();
+//     const subcategory = String(req.query.subcategory || "").trim();
+
+//     if (!category || !subcategory) {
+//       return res.status(400).json({
+//         error: "category and subcategory are required",
+//       });
+//     }
+
+//     const videos = await fetchApprovedVideos({
+//       category,
+//       subcategory,
+//     });
+
+//     return res.json({
+//       category,
+//       subcategory,
+//       videos,
+//     });
+//   } catch (error) {
+//     console.error(
+//       "YouTube request failed:",
+//       error.response?.data || error.message
+//     );
+
+//     return res.status(500).json({
+//       error: "Unable to fetch videos",
+//       details: error.response?.data?.error?.message || error.message,
+//     });
+//   }
+// });
+
+// ! For Multiple Subcategories
 app.get("/api/videos", async (req, res) => {
   try {
     const category = String(req.query.category || "").trim();
-    const subcategory = String(req.query.subcategory || "").trim();
+    // Look for subcategories instead of subcategory
+    const subcategories = String(req.query.subcategories || "").trim();
 
-    if (!category || !subcategory) {
+    if (!category || !subcategories) {
       return res.status(400).json({
-        error: "category and subcategory are required",
+        error: "category and subcategories are required",
       });
     }
 
     const videos = await fetchApprovedVideos({
       category,
-      subcategory,
+      subcategories, // Pass it down to youtube.js
     });
 
     return res.json({
       category,
-      subcategory,
+      subcategories,
       videos,
     });
   } catch (error) {
@@ -82,6 +119,7 @@ app.get("/api/videos", async (req, res) => {
     });
   }
 });
+
 
 app.use((error, req, res, next) => {
   if (error.message?.startsWith("CORS blocked")) {

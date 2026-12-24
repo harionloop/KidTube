@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 
 import Brand from "../components/Brand";
@@ -13,7 +14,7 @@ function formatTime(seconds) {
 
 export default function VideoScreen({
   category,
-  subcategory,
+  subcategories,
   secondsLeft,
   onParent,
   onComplete,
@@ -37,7 +38,7 @@ export default function VideoScreen({
       setError("");
 
       try {
-        const results = await fetchApprovedVideos(category.id, subcategory);
+        const results = await fetchApprovedVideos(category.id, subcategories);
 
         if (isMounted) {
           setVideos(results);
@@ -59,7 +60,7 @@ export default function VideoScreen({
     return () => {
       isMounted = false;
     };
-  }, [category.id, subcategory]);
+  }, [category.id, subcategories]);
 
   // Create / recreate the player whenever the current video changes
   useEffect(() => {

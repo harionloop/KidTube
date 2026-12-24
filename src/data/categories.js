@@ -25,26 +25,13 @@ const rawCategories = [
   ["weather", "Weather", "🌦️", "#dceaff"],
 ];
 
-const subcategoryMap = {
-  science: ["Space Facts", "Human Body", "Simple Machines", "Safe Experiments"],
-  art: ["Drawing", "Painting", "Colors", "Origami"],
-  animals: ["Farm Animals", "Wild Animals", "Pets", "Animal Facts"],
-  space: ["Planets", "Astronauts", "Stars", "Rockets"],
-  ocean: ["Whales", "Coral Reefs", "Fish", "Ocean Safety"],
-  dinosaurs: ["T-Rex", "Fossils", "Herbivores", "Dino Facts"],
-  math: ["Counting", "Shapes", "Addition", "Patterns"],
-  coding: ["Algorithms", "Robots", "Games", "Logic"],
-};
+const subcategorySuffixes = [
+  "Basics", "Fun Facts", "For Kids", "Adventures", "Secrets",
+  "Discoveries", "Magic", "Heroes", "Time", "Exploration"
+];
 
-export const CATEGORIES = rawCategories.map(([id, name, icon, color]) => ({
-  id,
-  name,
-  icon,
-  color,
-  subs: subcategoryMap[id] || [
-    `${name} Basics`,
-    `${name} Facts`,
-    `Fun ${name}`,
-    `${name} Adventures`,
-  ],
-}));
+export const CATEGORIES = rawCategories.map(([id, name, icon, color]) => {
+  // Dynamically create exactly 10 subcategories per category
+  const subs = subcategorySuffixes.map(suffix => `${name} ${suffix}`);
+  return { id, name, icon, color, subs };
+});
