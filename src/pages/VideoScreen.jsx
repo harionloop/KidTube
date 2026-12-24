@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+
 import Brand from "../components/Brand";
-import { getApprovedVideo } from "../data/videos";
+import { fetchApprovedVideos } from "../api/videos";
+import { loadYouTubeIframeApi } from "../utils/loadYouTubeApi";
 
 function formatTime(seconds) {
   const safe = Math.max(0, seconds);
-  const min = Math.floor(safe / 60);
-  const sec = safe % 60;
-  return `${min}:${String(sec).padStart(2, "0")}`;
+  const minutes = Math.floor(safe / 60);
+  const remaining = safe % 60;
+  return `${minutes}:${String(remaining).padStart(2, "0")}`;
 }
 
 export default function VideoScreen({
@@ -16,71 +18,192 @@ export default function VideoScreen({
   onParent,
   onComplete,
 }) {
+  const [videos, setVideos] = useState([]);
+  const [videoIndex, setVideoIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [needsUnmute, setNeedsUnmute] = useState(true);
+  const [playerReady, setPlayerReady] = useState(false);
+
+  const containerRef = useRef(null);
   const playerRef = useRef(null);
-  const furthestTimeRef = useRef(0);
 
-  const [showBurst, setShowBurst] = useState(false);
-  const [finished, setFinished] = useState(false);
-
-  const video = getApprovedVideo(category, subcategory);
-
-  function triggerBurst() {
-    if (finished) return;
-
-    setShowBurst(true);
-    setTimeout(() => setShowBurst(false), 1400);
-  }
-
+  // Fetch the video list
   useEffect(() => {
-    const player = playerRef.current;
-    if (!player) return undefined;
+    let isMounted = true;
 
-    function updateProgress() {
-      furthestTimeRef.current = Math.max(
-        furthestTimeRef.current,
-        player.currentTime
-      );
-    }
+    async function loadVideos() {
+      setLoading(true);
+      setError("");
 
-    function stopSkipping() {
-      if (player.currentTime > furthestTimeRef.current + 0.5) {
-        player.currentTime = furthestTimeRef.current;
-        triggerBurst();
+      try {
+        const results = await fetchApprovedVideos(category.id, subcategory);
+
+        if (isMounted) {
+          setVideos(results);
+          setVideoIndex(0);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Unable to load videos");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     }
 
-    function videoEnded() {
-      setFinished(true);
-      setTimeout(onComplete, 1600);
-    }
-
-    player.addEventListener("timeupdate", updateProgress);
-    player.addEventListener("seeking", stopSkipping);
-    player.addEventListener("ended", videoEnded);
+    loadVideos();
 
     return () => {
-      player.removeEventListener("timeupdate", updateProgress);
-      player.removeEventListener("seeking", stopSkipping);
-      player.removeEventListener("ended", videoEnded);
+      isMounted = false;
     };
-  }, [onComplete]);
+  }, [category.id, subcategory]);
+
+  // Create / recreate the player whenever the current video changes
+  useEffect(() => {
+    const currentVideo = videos[videoIndex];
+
+    if (!currentVideo || !containerRef.current) {
+      return undefined;
+    }
+
+    let isCancelled = false;
+    let pollInterval = null;
+    let hasEndedFired = false;
+
+    async function setupPlayer() {
+      try {
+        const YT = await loadYouTubeIframeApi();
+
+        if (isCancelled) return;
+
+        if (playerRef.current) {
+          playerRef.current.destroy();
+          playerRef.current = null;
+        }
+
+        playerRef.current = new YT.Player(containerRef.current, {
+          videoId: currentVideo.id,
+          width: "100%",
+          height: "100%",
+          playerVars: {
+            autoplay: 1,
+            mute: 1,
+            controls: 0,
+            modestbranding: 1,
+            rel: 0,
+            fs: 0,
+            disablekb: 1,
+            playsinline: 1,
+          },
+          events: {
+            onReady: (event) => {
+              console.log("Player ready for video:", currentVideo.id);
+              setPlayerReady(true);
+              event.target.playVideo();
+
+              // Fallback polling in case onStateChange never fires
+              pollInterval = setInterval(() => {
+                if (!playerRef.current || hasEndedFired) return;
+
+                try {
+                  const state = playerRef.current.getPlayerState();
+                  const duration = playerRef.current.getDuration();
+                  const currentTime = playerRef.current.getCurrentTime();
+
+                  console.log(
+                    "Polled state:",
+                    state,
+                    currentTime,
+                    "/",
+                    duration,
+                  );
+
+                  const isEndedByState = state === 0;
+                  const isEndedByTime =
+                    duration > 0 && currentTime >= duration - 0.5;
+
+                  if (isEndedByState || isEndedByTime) {
+                    hasEndedFired = true;
+                    clearInterval(pollInterval);
+                    handleVideoEnd();
+                  }
+                } catch (pollError) {
+                  console.error("Polling error:", pollError);
+                }
+              }, 1000);
+            },
+            onStateChange: (event) => {
+              console.log("Player state changed:", event.data);
+
+              if (event.data === 0 && !hasEndedFired) {
+                hasEndedFired = true;
+                if (pollInterval) clearInterval(pollInterval);
+                handleVideoEnd();
+              }
+            },
+            onError: (event) => {
+              console.error("Player error code:", event.data);
+              setError(
+                `This video could not play (error code ${event.data}). Skipping to next.`,
+              );
+
+              setTimeout(() => {
+                if (!hasEndedFired) {
+                  hasEndedFired = true;
+                  if (pollInterval) clearInterval(pollInterval);
+                  handleVideoEnd();
+                }
+              }, 1500);
+            },
+          },
+        });
+      } catch (err) {
+        console.error("Failed to set up YouTube player:", err);
+        setError("Unable to load the video player.");
+      }
+    }
+
+    setupPlayer();
+
+    return () => {
+      isCancelled = true;
+      if (pollInterval) clearInterval(pollInterval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videos, videoIndex]);
+
+  function handleVideoEnd() {
+    setVideoIndex((currentIndex) => {
+      const nextIndex = currentIndex + 1;
+
+      if (nextIndex < videos.length) {
+        return nextIndex;
+      }
+
+      onComplete();
+      return currentIndex;
+    });
+  }
+
+  function unlockSound() {
+    if (playerRef.current && playerRef.current.unMute) {
+      playerRef.current.unMute();
+      playerRef.current.playVideo();
+    }
+
+    setNeedsUnmute(false);
+  }
+
+  const currentVideo = videos[videoIndex];
 
   return (
     <main
       className="video-page"
-      onWheel={triggerBurst}
-      onTouchMove={triggerBurst}
+      onClick={needsUnmute ? unlockSound : undefined}
     >
-      <video
-        ref={playerRef}
-        className="vertical-video"
-        src={video.source}
-        autoPlay
-        playsInline
-        controls={false}
-        disablePictureInPicture
-      />
-
       <header className="video-header">
         <Brand light />
 
@@ -92,24 +215,45 @@ export default function VideoScreen({
         </div>
       </header>
 
-      <section className="video-details">
-        <span className="safe-badge">✓ Parent-approved short</span>
-        <h2>{video.title}</h2>
-        <p>Watch until the star appears!</p>
-      </section>
-
-      {showBurst && !finished && (
-        <div className="emoji-burst">
-          <div>🌟 🌸 🦋 ⭐ 🌈</div>
-          <p>Let's finish this video first!</p>
+      {loading && (
+        <div className="video-status">
+          <p>Loading videos…</p>
         </div>
       )}
 
-      {finished && (
-        <div className="reward-overlay">
-          <div className="reward-star">⭐</div>
-          <h1>Great watching!</h1>
-          <p>You earned a star!</p>
+      {!loading && error && (
+        <div className="video-status">
+          <p>{error}</p>
+        </div>
+      )}
+
+      {!loading && !error && videos.length === 0 && (
+        <div className="video-status">
+          <p>No videos found for this topic yet.</p>
+        </div>
+      )}
+
+      {!loading && currentVideo && (
+        <div className="youtube-player-wrapper">
+          <div ref={containerRef} className="youtube-mount-point" />
+        </div>
+      )}
+
+      {needsUnmute && playerReady && currentVideo && (
+        <div className="unmute-overlay">
+          <div className="unmute-card">
+            <span>🔊</span>
+            <p>Tap anywhere to turn on sound</p>
+          </div>
+        </div>
+      )}
+
+      {!loading && currentVideo && (
+        <div className="video-details">
+          <span className="safe-badge">
+            Video {videoIndex + 1} of {videos.length}
+          </span>
+          <h2>{currentVideo.title}</h2>
         </div>
       )}
     </main>

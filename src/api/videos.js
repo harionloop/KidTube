@@ -1,8 +1,8 @@
-const API_BASE_URL = "http://localhost:5000";
+const API_BASE_URL = "http://127.0.0.1:5000";
 
-export async function fetchApprovedVideos(categoryId, subcategory) {
+export async function fetchApprovedVideos(category, subcategory) {
   const params = new URLSearchParams({
-    category: categoryId,
+    category,
     subcategory,
   });
 
@@ -11,10 +11,10 @@ export async function fetchApprovedVideos(categoryId, subcategory) {
   );
 
   if (!response.ok) {
-    throw new Error("Could not load approved videos.");
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.error || "Unable to load videos");
   }
 
   const data = await response.json();
-
   return data.videos || [];
 }

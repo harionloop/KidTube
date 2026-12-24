@@ -17,7 +17,8 @@
     "express-rate-limit": "^8.7.6",
     "googleapis": "^191.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-youtube": "^10.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
