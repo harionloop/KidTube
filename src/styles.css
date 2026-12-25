@@ -1030,3 +1030,106 @@ p {
 .unmute-card span {
   font-size: 1.4rem;
 }
+
+/* Dashboard Layout Updates */
+.dashboard-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .dashboard-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-switcher {
+  padding: 0.5rem 1rem;
+  border-radius: 12px;
+  border: 2px solid #e5e8f1;
+  font-weight: 700;
+  color: #4a5570;
+  background: white;
+  cursor: pointer;
+}
+
+.highlight-card {
+  background: linear-gradient(135deg, #635bff, #8b5cf6) !important;
+  color: white !important;
+  border: none !important;
+}
+
+.highlight-card small {
+  color: #e0daff !important;
+}
+
+/* Interest List Rankings */
+.interest-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.interest-list li {
+  display: flex;
+  align-items: center;
+  background: #f7f9ff;
+  border-radius: 16px;
+  padding: 0.8rem;
+  gap: 1rem;
+  border: 1px solid #edf0f6;
+}
+
+.interest-rank {
+  font-size: 1.5rem;
+}
+
+.interest-icon {
+  font-size: 2rem;
+  background: white;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.interest-info strong {
+  display: block;
+  font-size: 1.1rem;
+  color: #33405d;
+}
+
+.interest-info small {
+  color: #788197;
+  font-weight: 600;
+}
+
+.recommendation-panel {
+  background: #fdfcff !important;
+  border: 2px solid #e7e4ff !important;
+}
+
+.compact-list li {
+  padding: 0.5rem 0.8rem !important;
+  border-radius: 12px !important;
+}
+
+.small-icon {
+  width: 35px !important;
+  height: 35px !important;
+  font-size: 1.4rem !important;
+}
+
+.danger-text {
+  color: #d53d5a !important;
+  background: #ffe5ea !important;
+  box-shadow: 0 4px 0 #f5c4cd !important;
+}

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-
 import PinModal from "./components/PinModal";
 import TimeUpScreen from "./components/TimeUpScreen";
-
 import SetupScreen from "./pages/SetupScreen";
 import KidHome from "./pages/KidHome";
 import SubcategoryScreen from "./pages/SubcategoryScreen";
@@ -24,52 +22,79 @@ function saveStorage(key, value) {
 
 export default function App() {
   const [profiles, setProfiles] = useState(() =>
-    readStorage("kidtube_profiles", [])
+    readStorage("kidtube_profiles", []),
   );
-
   const [activeProfile, setActiveProfile] = useState(() => {
-    const savedProfiles = readStorage("kidtube_profiles", []);
-    return savedProfiles.length > 0 ? savedProfiles[0] : null;
+    const saved = readStorage("kidtube_profiles", []);
+    return saved.length > 0 ? saved[0] : null;
   });
 
   const [timerMinutes, setTimerMinutes] = useState(() =>
-    readStorage("kidtube_timer_minutes", 15)
+    readStorage("kidtube_timer_minutes", 15),
   );
-
-  const [secondsLeft, setSecondsLeft] = useState(() => {
-    const savedMinutes = readStorage("kidtube_timer_minutes", 15);
-    return savedMinutes * 60;
-  });
+  const [secondsLeft, setSecondsLeft] = useState(() => timerMinutes * 60);
 
   const [history, setHistory] = useState(() =>
-    readStorage("kidtube_history", [])
+    readStorage("kidtube_history", []),
   );
+  // NEW: Session tracking state
+  const [sessions, setSessions] = useState(() =>
+    readStorage("kidtube_sessions", []),
+  );
+  const [currentSessionStart, setCurrentSessionStart] = useState(null);
 
-  const [screen, setScreen] = useState(() => {
-    const savedProfiles = readStorage("kidtube_profiles", []);
-    return savedProfiles.length > 0 ? "home" : "setup";
-  });
-
+  const [screen, setScreen] = useState(() =>
+    profiles.length > 0 ? "home" : "setup",
+  );
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedSubcategories, setSelectedSubcategories] = useState([]);
 
   const [parentGateOpen, setParentGateOpen] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
-  const [warningDismissed, setWarningDismissed] = useState(false);
 
-  /*
-    Session countdown runs in Kid Mode only.
-    It pauses while the parent dashboard is open.
-  */
+  // NEW: Store Parent-Approved Suggestions per profile
+  const [approvedSuggestions, setApprovedSuggestions] = useState(() =>
+    readStorage("kidtube_approved_suggestions", {}),
+  );
+
+  // SESSION MANAGEMENT: Start a session when entering kid mode
+  useEffect(() => {
+    const isKidMode =
+      screen === "home" || screen === "subcategory" || screen === "video";
+
+    if (isKidMode && !currentSessionStart && !timeUp) {
+      setCurrentSessionStart(Date.now());
+    } else if (!isKidMode || timeUp) {
+      // End session if leaving kid mode or time is up
+      if (currentSessionStart) {
+        const durationMinutes = Math.round(
+          (Date.now() - currentSessionStart) / 60000,
+        );
+        if (durationMinutes > 0) {
+          const newSession = {
+            id: Date.now().toString(),
+            profileId: activeProfile?.id,
+            date: new Date().toLocaleDateString(),
+            startTime: new Date(currentSessionStart).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            durationMinutes,
+          };
+          const updatedSessions = [...sessions, newSession];
+          setSessions(updatedSessions);
+          saveStorage("kidtube_sessions", updatedSessions);
+        }
+        setCurrentSessionStart(null);
+      }
+    }
+  }, [screen, timeUp, currentSessionStart, activeProfile, sessions]);
+
+  // TIMER LOGIC
   useEffect(() => {
     const timerShouldRun =
-      screen === "home" ||
-      screen === "subcategory" ||
-      screen === "video";
-
-    if (!timerShouldRun || timeUp) {
-      return undefined;
-    }
+      screen === "home" || screen === "subcategory" || screen === "video";
+    if (!timerShouldRun || timeUp) return undefined;
 
     const interval = window.setInterval(() => {
       setSecondsLeft((currentSeconds) => {
@@ -78,7 +103,6 @@ export default function App() {
           setTimeUp(true);
           return 0;
         }
-
         return currentSeconds - 1;
       });
     }, 1000);
@@ -88,7 +112,6 @@ export default function App() {
 
   function finishSetup(profile, minutes) {
     const newProfiles = [profile];
-
     setProfiles(newProfiles);
     setActiveProfile(profile);
     setTimerMinutes(minutes);
@@ -97,13 +120,11 @@ export default function App() {
 
     saveStorage("kidtube_profiles", newProfiles);
     saveStorage("kidtube_timer_minutes", minutes);
-    saveStorage("kidtube_history", []);
   }
 
   function openParentGate() {
     setParentGateOpen(true);
   }
-
   function closeParentGate() {
     setParentGateOpen(false);
   }
@@ -126,16 +147,16 @@ export default function App() {
 
   function returnToHome() {
     setSelectedCategory(null);
-    setSelectedSubcategory(null);
+    setSelectedSubcategories([]);
     setScreen("home");
   }
 
   function returnToSubcategory() {
-    setSelectedSubcategory(null);
+    setSelectedSubcategories([]);
     setScreen("subcategory");
   }
 
-   function completeVideo() {
+  function completeVideo() {
     if (!activeProfile || !selectedCategory || !selectedSubcategories.length) {
       returnToHome();
       return;
@@ -146,10 +167,10 @@ export default function App() {
       profileId: activeProfile.id,
       categoryId: selectedCategory.id,
       categoryName: selectedCategory.name,
-      // Store array joined as string for history
       subcategory: selectedSubcategories.join(", "),
       icon: selectedCategory.icon,
       completedAt: new Date().toISOString(),
+      date: new Date().toLocaleDateString(), // added for easier filtering
     };
 
     const updatedHistory = [...history, completedVideo];
@@ -158,53 +179,24 @@ export default function App() {
     returnToSubcategory();
   }
 
-
-  function updateTimer(minutes) {
-    setTimerMinutes(minutes);
-    saveStorage("kidtube_timer_minutes", minutes);
-  }
-
-  function addFiveMinutes() {
-    setSecondsLeft((current) => current + 5 * 60);
-    setTimeUp(false);
-    setWarningDismissed(false);
-  }
-
-  function switchProfile(profile) {
-    setActiveProfile(profile);
-  }
-
-  function addProfile(profile) {
-    const updatedProfiles = [...profiles, profile];
-
-    setProfiles(updatedProfiles);
-    setActiveProfile(profile);
-
-    saveStorage("kidtube_profiles", updatedProfiles);
-  }
-
-  function unlockFromTimeUp() {
-    setParentGateOpen(true);
-  }
-
-  function showTimeWarning() {
-    return (
-      !warningDismissed &&
-      secondsLeft > 0 &&
-      secondsLeft <= 120 &&
-      !timeUp &&
-      screen !== "dashboard"
-    );
+  // Dashboard returning to Home
+  function closeDashboard() {
+    // Reset timer for a fresh session if desired, or keep remaining time.
+    // For now, let's keep remaining time. If they want more, they add it via dashboard.
+    if (timeUp) {
+      setSecondsLeft(timerMinutes * 60);
+      setTimeUp(false);
+    }
+    setScreen("home");
   }
 
   if (timeUp) {
     return (
       <>
-        <TimeUpScreen onUnlock={unlockFromTimeUp} />
-
+        <TimeUpScreen onUnlock={() => setParentGateOpen(true)} />
         {parentGateOpen && (
           <PinModal
-            title="Parent Unlock Required"
+            title="Parent Unlock"
             onCancel={closeParentGate}
             onSuccess={unlockParentDashboard}
           />
@@ -215,20 +207,7 @@ export default function App() {
 
   return (
     <>
-      {showTimeWarning() && (
-        <div className="two-minute-warning">
-          <span>⏳</span>
-          <div>
-            <strong>Only 2 minutes left!</strong>
-            <p>Choose your last activity carefully.</p>
-          </div>
-          <button onClick={() => setWarningDismissed(true)}>Okay</button>
-        </div>
-      )}
-
-      {screen === "setup" && (
-        <SetupScreen onComplete={finishSetup} />
-      )}
+      {screen === "setup" && <SetupScreen onComplete={finishSetup} />}
 
       {screen === "home" && activeProfile && (
         <KidHome
@@ -236,6 +215,15 @@ export default function App() {
           secondsLeft={secondsLeft}
           onParent={openParentGate}
           onCategorySelect={selectCategory}
+          // Pass approved suggestions for this specific profile
+          approvedSuggestions={approvedSuggestions[activeProfile.id] || []}
+          onDirectSubcategorySelect={(catId, subName) => {
+            // Helper for directly playing a suggested subcategory
+            const targetCat = CATEGORIES.find((c) => c.id === catId);
+            setSelectedCategory(targetCat);
+            setSelectedSubcategories([subName]);
+            setScreen("video");
+          }}
         />
       )}
 
@@ -249,27 +237,64 @@ export default function App() {
         />
       )}
 
-      {screen === "video" && selectedCategory && selectedSubcategories.length > 0 && (
-        <VideoScreen
-          category={selectedCategory}
-          subcategories={selectedSubcategories} // <-- Changed prop name to plural
-          secondsLeft={secondsLeft}
-          onParent={openParentGate}
-          onComplete={completeVideo}
-        />
-      )}
+      {screen === "video" &&
+        selectedCategory &&
+        selectedSubcategories.length > 0 && (
+          <VideoScreen
+            category={selectedCategory}
+            subcategories={selectedSubcategories}
+            secondsLeft={secondsLeft}
+            onParent={openParentGate}
+            onComplete={completeVideo}
+          />
+        )}
 
       {screen === "dashboard" && activeProfile && (
         <ParentDashboard
           profiles={profiles}
           activeProfile={activeProfile}
           history={history}
+          sessions={sessions} // Pass sessions to dashboard
+          history={history}
+          sessions={sessions}
+          approvedSuggestions={approvedSuggestions}
+          onApproveSuggestion={(profileId, suggestion) => {
+            const currentObj = { ...approvedSuggestions };
+            const currentList = currentObj[profileId] || [];
+            // Prevent duplicates
+            if (!currentList.find((s) => s.sub === suggestion.sub)) {
+              currentObj[profileId] = [...currentList, suggestion];
+              setApprovedSuggestions(currentObj);
+              saveStorage("kidtube_approved_suggestions", currentObj);
+            }
+          }}
+          onRemoveSuggestion={(profileId, subName) => {
+            const currentObj = { ...approvedSuggestions };
+            if (currentObj[profileId]) {
+              currentObj[profileId] = currentObj[profileId].filter(
+                (s) => s.sub !== subName,
+              );
+              setApprovedSuggestions(currentObj);
+              saveStorage("kidtube_approved_suggestions", currentObj);
+            }
+          }}
           timerMinutes={timerMinutes}
-          onClose={() => setScreen("home")}
-          onTimerChange={updateTimer}
-          onAddFiveMinutes={addFiveMinutes}
-          onChangeProfile={switchProfile}
-          onAddProfile={addProfile}
+          onClose={closeDashboard}
+          onTimerChange={(m) => {
+            setTimerMinutes(m);
+            saveStorage("kidtube_timer_minutes", m);
+          }}
+          onAddFiveMinutes={() => {
+            setSecondsLeft((prev) => prev + 300);
+            setTimeUp(false);
+          }}
+          onChangeProfile={setActiveProfile}
+          onAddProfile={(p) => {
+            const updated = [...profiles, p];
+            setProfiles(updated);
+            saveStorage("kidtube_profiles", updated);
+            setActiveProfile(p);
+          }}
         />
       )}
 

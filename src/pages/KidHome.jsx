@@ -18,7 +18,14 @@ function shuffleArray(array) {
   return arr;
 }
 
-export default function KidHome({ profile, secondsLeft, onParent, onCategorySelect }) {
+export default function KidHome({
+  profile,
+  secondsLeft,
+  onParent,
+  onCategorySelect,
+  approvedSuggestions,
+  onDirectSubcategorySelect,
+}) {
   // Shuffle categories only when the component mounts
   const shuffledCategories = useMemo(() => shuffleArray(CATEGORIES), []);
 
@@ -32,6 +39,73 @@ export default function KidHome({ profile, secondsLeft, onParent, onCategorySele
           <p>What would you like to explore?</p>
         </div>
       </section>
+
+      {/* PARENT APPROVED SUGGESTIONS SECTION */}
+      {approvedSuggestions && approvedSuggestions.length > 0 && (
+        <section
+          style={{
+            maxWidth: "1350px",
+            margin: "0 auto 2rem",
+            padding: "0 1.5rem",
+          }}
+        >
+          <h2
+            style={{
+              color: "#786eff",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+            }}
+          >
+            ⭐ Picked For You
+          </h2>
+          <div
+            className="subcategory-grid"
+            style={{
+              padding: "0",
+              maxWidth: "100%",
+              gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+            }}
+          >
+            {approvedSuggestions.map((item) => {
+              const catInfo = CATEGORIES.find((c) => c.id === item.catId);
+              if (!catInfo) return null;
+
+              return (
+                <button
+                  key={item.sub}
+                  className="subcategory-card highlight-card"
+                  style={{ background: catInfo.color }}
+                  onClick={() => {
+                    speak(item.sub);
+                    onDirectSubcategorySelect(item.catId, item.sub);
+                  }}
+                >
+                  <span style={{ fontSize: "2.5rem" }}>{catInfo.icon}</span>
+                  <strong style={{ color: "#25304a", fontSize: "1.2rem" }}>
+                    {item.sub}
+                  </strong>
+                  <small style={{ color: "#4a5570" }}>
+                    Tap to watch this topic!
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* REGULAR CATEGORY GRID */}
+      <h2
+        style={{
+          maxWidth: "1350px",
+          margin: "0 auto 1rem",
+          padding: "0 1.5rem",
+          color: "#3d4864",
+        }}
+      >
+        Explore More Categories
+      </h2>
 
       <section className="category-grid">
         {shuffledCategories.map((category) => (
